@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Shell Trade Network - 3D Interactive Globe</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000814;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            overflow: hidden;
+        }
+        
+        #globe-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            z-index: 10000;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        
+        #loading h2 {
+            margin: 0 0 15px 0;
+            color: #001d3d;
+            font-size: 24px;
+        }
+        
+        #loading p {
+            margin: 10px 0;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #003566;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        #error {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            z-index: 10001;
+            max-width: 500px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        
+        #error h2 {
+            color: #d00000;
+            margin: 0 0 15px 0;
+        }
+        
+        #error p {
+            color: #333;
+            line-height: 1.6;
+            margin: 10px 0;
+        }
+        
+        #error button {
+            margin-top: 20px;
+            padding: 12px 24px;
+            background: #003566;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            max-width: 350px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+        
+        #info-panel h1 {
+            margin: 0 0 8px 0;
+            font-size: 22px;
+            color: #001d3d;
+        }
+        
+        #info-panel p {
+            margin: 5px 0;
+            font-size: 14px;
+            color: #333;
+            line-height: 1.5;
+        }
+        
+        #tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            pointer-events: none;
+            display: none;
+            z-index: 2000;
+            max-width: 300px;
+            line-height: 1.6;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .stat {
+            font-weight: bold;
+            color: #000;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 1000;
+            font-size: 13px;
+        }
+        
+        #controls button {
+            margin: 5px 5px 5px 0;
+            padding: 8px 14px;
+            border: none;
+            background: #003566;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+        
+        #controls button:hover {
+            background: #001d3d;
+        }
+        
+        #controls button.active {
+            background: #ffc300;
+            color: #001d3d;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 1000;
+            font-size: 12px;
+        }
+        
+        .legend h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #001d3d;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+        
+        .legend-line {
+            width: 30px;
+            height: 3px;
+            margin-right: 10px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <h2>🌍 Loading Globe...</h2>
+        <div class="spinner"></div>
+        <p>Downloading 3D Earth model</p>
+        <p style="font-size: 12px; color: #999;">This requires an internet connection</p>
+    </div>
+    
+    <div id="error">
+        <h2>⚠️ Unable to Load Globe</h2>
+        <p><strong>Possible reasons:</strong></p>
+        <p>• No internet connection<br>
+        • Browser blocking external scripts<br>
+        • Firewall/security software blocking CDN</p>
+        <p style="margin-top: 20px;"><strong>Solutions:</strong></p>
+        <p>1. Check your internet connection<br>
+        2. Try a different browser (Chrome recommended)<br>
+        3. Disable ad blockers temporarily<br>
+        4. Open this file on a web server</p>
+        <button onclick="location.reload()">Try Again</button>
+    </div>
+    
+    <div id="globe-container"></div>
+    
+    <div id="info-panel" style="display: none;">
+        <h1>🌍 Global Shell Trade Network</h1>
+        <p><strong>Interactive 3D visualisation</strong> of land snail shell trade routes</p>
+        <p style="margin-top: 12px;">
+            <span class="stat">4,410 market listings</span> analysed<br>
+            <span class="stat">17 major routes</span> mapped<br>
+            <span class="stat">4,093 specimens</span> tracked
+        </p>
+        <p style="margin-top: 12px; font-size: 12px; color: #666;">
+            <strong>Controls:</strong><br>
+            🖱️ Drag to rotate • Scroll to zoom<br>
+            Hover over arcs for details<br>
+            Click arcs to pin tooltips
+        </p>
+    </div>
+    
+    <div id="tooltip"></div>
+    
+    <div id="controls" style="display: none;">
+        <div style="margin-bottom: 8px; font-weight: bold; color: #001d3d;">Display Options:</div>
+        <button id="toggle-rotation" class="active">Auto-Rotate</button>
+        <button id="toggle-labels">Show Labels</button>
+        <button id="highlight-major">Major Routes Only</button>
+        <button id="reset-view">Reset View</button>
+    </div>
+    
+    <div class="legend" style="display: none;">
+        <h3>Arc Thickness = Trade Volume</h3>
+        <div class="legend-item">
+            <div class="legend-line" style="background: #ff006e; height: 5px; opacity: 0.8;"></div>
+            <span>500+ specimens</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-line" style="background: #fb5607; height: 4px; opacity: 0.8;"></div>
+            <span>100-499 specimens</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-line" style="background: #ffbe0b; height: 3px; opacity: 0.8;"></div>
+            <span>50-99 specimens</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-line" style="background: #8ecae6; height: 2px; opacity: 0.8;"></div>
+            <span>&lt;50 specimens</span>
+        </div>
+    </div>
+
+    <script>
+        // Track loading status
+        let loadingTimeout;
+        
+        // Set timeout for loading - show error after 15 seconds
+        loadingTimeout = setTimeout(() => {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error').style.display = 'block';
+        }, 15000);
+        
+        // Try to load Globe.gl library
+        const script = document.createElement('script');
+        script.src = 'https://unpkg.com/globe.gl';
+        script.onerror = function() {
+            clearTimeout(loadingTimeout);
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error').style.display = 'block';
+            console.error('Failed to load Globe.gl library');
+        };
+        script.onload = function() {
+            clearTimeout(loadingTimeout);
+            initGlobe();
+        };
+        document.head.appendChild(script);
+        
+        function initGlobe() {
+            // Hide loading, show UI
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('info-panel').style.display = 'block';
+            document.getElementById('controls').style.display = 'block';
+            document.querySelector('.legend').style.display = 'block';
+            
+            // Trade route data
+            const routes = [
+                {source: "Indonesia", source_lat: -0.7893, source_lon: 113.9213, destination: "Philippines", dest_lat: 12.8797, dest_lon: 121.7740, specimens: 664, details: "Primary re-export pipeline: 27.6% of global trade"},
+                {source: "Vietnam", source_lat: 14.0583, source_lon: 108.2772, destination: "Philippines", dest_lat: 12.8797, dest_lon: 121.7740, specimens: 394, details: "Major Amphidromus supply route"},
+                {source: "Papua New Guinea", source_lat: -6.3150, source_lon: 143.9555, destination: "Indonesia", dest_lat: -0.7893, dest_lon: 113.9213, specimens: 370, details: "Papuina collection, then re-exported globally"},
+                {source: "Indonesia", source_lat: -0.7893, source_lon: 113.9213, destination: "New Zealand", dest_lat: -40.9006, dest_lon: 174.8860, specimens: 152, details: "Oceania collector market"},
+                {source: "Vietnam", source_lat: 14.0583, source_lon: 108.2772, destination: "Spain", dest_lat: 40.4637, dest_lon: -3.7492, specimens: 127, details: "European Amphidromus market via a dealer known as Allspira"},
+                {source: "Borneo", source_lat: 0.9619, source_lon: 114.5548, destination: "Indonesia", dest_lat: -0.7893, dest_lon: 113.9213, specimens: 66, details: "Regional collection, centralized in Indonesia"},
+                {source: "Indonesia", source_lat: -0.7893, source_lon: 113.9213, destination: "Switzerland", dest_lat: 46.8182, dest_lon: 8.2275, specimens: 51, details: "European high-end collector market"},
+                {source: "Cuba", source_lat: 21.5218, source_lon: -77.7812, destination: "USA", dest_lat: 37.0902, dest_lon: -95.7129, specimens: 36, details: "Polymita trade despite CITES protection"},
+                {source: "Indonesia", source_lat: -0.7893, source_lon: 113.9213, destination: "Spain", dest_lat: 40.4637, dest_lon: -3.7492, specimens: 36, details: "European market supply"},
+                {source: "Indonesia", source_lat: -0.7893, source_lon: 113.9213, destination: "Australia", dest_lat: -25.2744, dest_lon: 133.7751, specimens: 34, details: "Oceania regional trade"},
+                {source: "Philippines", source_lat: 12.8797, source_lon: 121.7740, destination: "New Zealand", dest_lat: -40.9006, dest_lon: 174.8860, specimens: 34, details: "Re-exported from Philippines to NZ"},
+                {source: "Papua New Guinea", source_lat: -6.3150, source_lon: 143.9555, destination: "Spain", dest_lat: 40.4637, dest_lon: -3.7492, specimens: 30, details: "Direct Papuina exports to Europe"},
+                {source: "Laos", source_lat: 19.8563, source_lon: 102.4955, destination: "Philippines", dest_lat: 12.8797, dest_lon: 121.7740, specimens: 26, details: "SE Asian collection hub"},
+                {source: "West Timor", source_lat: -9.5, source_lon: 124.5, destination: "Indonesia", dest_lat: -0.7893, dest_lon: 113.9213, specimens: 25, details: "Regional Indonesian consolidation"}
+            ];
+
+            // Country markers
+            const countries = [
+                {name: "Philippines", lat: 12.8797, lng: 121.7740, color: "#ff006e", size: 0.6},
+                {name: "Indonesia", lat: -0.7893, lng: 113.9213, color: "#fb5607", size: 0.5},
+                {name: "Vietnam", lat: 14.0583, lng: 108.2772, color: "#ffbe0b", size: 0.4},
+                {name: "USA", lat: 37.0902, lng: -95.7129, color: "#8ecae6", size: 0.3},
+                {name: "Papua New Guinea", lat: -6.3150, lng: 143.9555, color: "#8ecae6", size: 0.25},
+                {name: "Spain", lat: 40.4637, lng: -3.7492, color: "#8ecae6", size: 0.2},
+                {name: "New Zealand", lat: -40.9006, lng: 174.8860, color: "#8ecae6", size: 0.2},
+                {name: "Cuba", lat: 21.5218, lng: -77.7812, color: "#8ecae6", size: 0.15}
+            ];
+
+            // Helper functions
+            function getArcColor(specimens) {
+                if (specimens >= 500) return '#ff006e';
+                if (specimens >= 100) return '#fb5607';
+                if (specimens >= 50) return '#ffbe0b';
+                return '#8ecae6';
+            }
+
+            function getArcAltitude(specimens) {
+                if (specimens >= 500) return 0.35;
+                if (specimens >= 100) return 0.3;
+                if (specimens >= 50) return 0.25;
+                return 0.2;
+            }
+
+            // Initialize globe
+            const globe = Globe()
+                (document.getElementById('globe-container'))
+                .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+                .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
+                .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png')
+                .arcsData(routes)
+                .arcStartLat(d => d.source_lat)
+                .arcStartLng(d => d.source_lon)
+                .arcEndLat(d => d.dest_lat)
+                .arcEndLng(d => d.dest_lon)
+                .arcColor(d => getArcColor(d.specimens))
+                .arcStroke(d => Math.max(d.specimens / 200, 0.5))  // Visual thickness
+                .arcCircularResolution(64)  // Smoother arcs
+                .arcDashLength(0.9)
+                .arcDashGap(0.1)
+                .arcDashAnimateTime(2000)
+                .arcAltitude(d => getArcAltitude(d.specimens))
+                .arcAltitudeAutoScale(0.3)
+                .pointsData(countries)
+                .pointLat('lat')
+                .pointLng('lng')
+                .pointColor('color')
+                .pointAltitude(0.01)
+                .pointRadius(d => d.size)
+                .pointsMerge(true)
+                .atmosphereColor('#8ecae6')
+                .atmosphereAltitude(0.15);
+
+            // Set initial view
+            globe.pointOfView({ lat: 5, lng: 115, altitude: 2.5 }, 0);
+
+            // Controls
+            let autoRotate = true;
+            let showLabels = false;
+            let showMajorOnly = false;
+
+            function animate() {
+                if (autoRotate) {
+                    const currentPov = globe.pointOfView();
+                    globe.pointOfView({ 
+                        lng: currentPov.lng + 0.1,
+                        lat: currentPov.lat,
+                        altitude: currentPov.altitude 
+                    });
+                }
+                requestAnimationFrame(animate);
+            }
+            animate();
+
+            // Tooltip
+            const tooltip = document.getElementById('tooltip');
+            let pinnedArc = null;  // Track pinned tooltip
+            
+            globe.onArcHover(arc => {
+                // If tooltip is pinned, don't change it on hover
+                if (pinnedArc) return;
+                
+                if (arc) {
+                    tooltip.style.display = 'block';
+                    tooltip.innerHTML = `
+                        <strong>${arc.source} → ${arc.destination}</strong><br>
+                        <span class="stat">${arc.specimens} specimens</span><br>
+                        <div style="margin-top: 8px; font-size: 12px; opacity: 0.9;">${arc.details}</div>
+                        <div style="margin-top: 8px; font-size: 11px; opacity: 0.7; font-style: italic;">💡 Click to pin this tooltip</div>
+                    `;
+                } else {
+                    tooltip.style.display = 'none';
+                }
+            });
+            
+            // Click to pin/unpin tooltip
+            globe.onArcClick(arc => {
+                if (arc) {
+                    pinnedArc = arc;
+                    tooltip.style.display = 'block';
+                    tooltip.innerHTML = `
+                        <strong>${arc.source} → ${arc.destination}</strong><br>
+                        <span class="stat">${arc.specimens} specimens</span><br>
+                        <div style="margin-top: 8px; font-size: 12px; opacity: 0.9;">${arc.details}</div>
+                        <div style="margin-top: 8px; font-size: 11px; opacity: 0.7; font-style: italic;">📌 Pinned (click elsewhere to unpin)</div>
+                    `;
+                }
+            });
+            
+            // Click on globe background to unpin
+            globe.onGlobeClick(() => {
+                pinnedArc = null;
+                tooltip.style.display = 'none';
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                tooltip.style.left = (e.pageX + 15) + 'px';
+                tooltip.style.top = (e.pageY + 15) + 'px';
+            });
+
+            // Control buttons
+            document.getElementById('toggle-rotation').addEventListener('click', function() {
+                autoRotate = !autoRotate;
+                this.classList.toggle('active');
+                this.textContent = autoRotate ? 'Auto-Rotate' : 'Manual Control';
+            });
+
+            document.getElementById('toggle-labels').addEventListener('click', function() {
+                showLabels = !showLabels;
+                this.classList.toggle('active');
+                
+                if (showLabels) {
+                    globe.labelsData(countries)
+                        .labelLat('lat')
+                        .labelLng('lng')
+                        .labelText('name')
+                        .labelSize(1.5)
+                        .labelDotRadius(0.4)
+                        .labelColor(() => '#ffffff')
+                        .labelResolution(2);
+                } else {
+                    globe.labelsData([]);
+                }
+            });
+
+            document.getElementById('highlight-major').addEventListener('click', function() {
+                showMajorOnly = !showMajorOnly;
+                this.classList.toggle('active');
+                
+                if (showMajorOnly) {
+                    const majorRoutes = routes.filter(r => r.specimens >= 100);
+                    globe.arcsData(majorRoutes);
+                } else {
+                    globe.arcsData(routes);
+                }
+            });
+
+            document.getElementById('reset-view').addEventListener('click', function() {
+                globe.pointOfView({ lat: 5, lng: 115, altitude: 2.5 }, 1000);
+            });
+
+            // Responsive
+            window.addEventListener('resize', () => {
+                globe.width(window.innerWidth);
+                globe.height(window.innerHeight);
+            });
+        }
+    </script>
+</body>
+</html>
